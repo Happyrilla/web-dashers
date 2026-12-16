@@ -1,5 +1,4 @@
 const MENU_TRANSITION_DURATION = 250;
-const COMMUNITY_OWNER_TOKENS_KEY = "webdash_community_owner_tokens";
 class UIScene extends Phaser.Scene {
   constructor(config) {
     super(config);
@@ -407,7 +406,6 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             length: lvl.length || 0,
             featured: !!lvl.featured,
             epic: lvl.epic || 0,
-            source: lvl.source || null,
             savedAt: Date.now(),
             songOffset: (_globalMatches && window._onlineSongOffset) || 0
           });
@@ -422,161 +420,6 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           }
         }
       } catch (_e) {}
-    };
-    this._openCommunityRemovalRequest = (level, ownerToken) => {
-      const apiBase = (window._communityApiUrl || "").replace(/\/$/, "");
-      if (!apiBase) {
-        alert("The community level library is not available.");
-        return;
-      }
-
-      const overlay = document.createElement("div");
-      Object.assign(overlay.style, {
-        position: "fixed",
-        inset: "0",
-        zIndex: "10000",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "20px",
-        background: "rgba(0, 0, 0, 0.78)",
-        fontFamily: "Arial, sans-serif",
-      });
-
-      const dialog = document.createElement("section");
-      Object.assign(dialog.style, {
-        boxSizing: "border-box",
-        width: "min(480px, 100%)",
-        maxHeight: "90vh",
-        overflowY: "auto",
-        padding: "24px",
-        border: "2px solid #78dfff",
-        borderRadius: "14px",
-        background: "#142238",
-        color: "#fff",
-        boxShadow: "0 12px 40px rgba(0, 0, 0, 0.55)",
-      });
-      dialog.setAttribute("role", "dialog");
-      dialog.setAttribute("aria-modal", "true");
-      dialog.setAttribute("aria-labelledby", "community-removal-title");
-
-      const title = document.createElement("h2");
-      title.id = "community-removal-title";
-      title.textContent = "Request level removal";
-      Object.assign(title.style, { margin: "0 0 12px", fontSize: "22px" });
-
-      const levelInfo = document.createElement("p");
-      levelInfo.textContent = `Level: ${level.name || "Unknown"} (ID: ${level.id})`;
-      Object.assign(levelInfo.style, { overflowWrap: "anywhere", color: "#bfefff" });
-
-      const help = document.createElement("p");
-      help.textContent = "Tell the site owner why this level should be removed. This sends a request; it does not delete the level automatically.";
-      Object.assign(help.style, { lineHeight: "1.45" });
-
-      const form = document.createElement("form");
-      const label = document.createElement("label");
-      label.htmlFor = "community-removal-message";
-      label.textContent = "Reason for removal";
-      Object.assign(label.style, { display: "block", marginBottom: "8px", fontWeight: "bold" });
-
-      const message = document.createElement("textarea");
-      message.id = label.htmlFor;
-      message.name = "message";
-      message.required = true;
-      message.minLength = 10;
-      message.maxLength = 1000;
-      message.rows = 6;
-      message.placeholder = "Explain why this level should be removed (10-1000 characters).";
-      Object.assign(message.style, {
-        boxSizing: "border-box",
-        width: "100%",
-        resize: "vertical",
-        padding: "10px",
-        border: "1px solid #7691a8",
-        borderRadius: "8px",
-        background: "#fff",
-        color: "#111",
-        font: "16px Arial, sans-serif",
-      });
-
-      const status = document.createElement("p");
-      status.setAttribute("role", "status");
-      status.setAttribute("aria-live", "polite");
-      Object.assign(status.style, { minHeight: "22px", lineHeight: "1.4" });
-
-      const buttons = document.createElement("div");
-      Object.assign(buttons.style, { display: "flex", justifyContent: "flex-end", gap: "10px" });
-      const cancel = document.createElement("button");
-      cancel.type = "button";
-      cancel.textContent = "Cancel";
-      const submit = document.createElement("button");
-      submit.type = "submit";
-      submit.textContent = "Send request";
-      for (const button of [cancel, submit]) {
-        Object.assign(button.style, {
-          padding: "10px 14px",
-          border: "0",
-          borderRadius: "7px",
-          cursor: "pointer",
-          fontWeight: "bold",
-        });
-      }
-      submit.style.background = "#78dfff";
-      cancel.style.background = "#d5dce4";
-
-      const close = () => {
-        document.removeEventListener("keydown", onKeydown);
-        overlay.remove();
-      };
-      cancel.addEventListener("click", close);
-      overlay.addEventListener("click", event => {
-        if (event.target === overlay) close();
-      });
-      const onKeydown = event => {
-        if (event.key === "Escape") close();
-      };
-      document.addEventListener("keydown", onKeydown);
-
-      form.addEventListener("submit", async event => {
-        event.preventDefault();
-        if (!form.reportValidity()) return;
-        submit.disabled = true;
-        cancel.disabled = true;
-        status.style.color = "#fff";
-        status.textContent = "Sending request...";
-        try {
-          const response = await fetch(`${apiBase}/api/community/removal-request`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              levelId: String(level.id),
-              ownerToken,
-              message: message.value.trim(),
-            }),
-          });
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
-          status.style.color = "#8ff0a4";
-          status.textContent = "Request sent to the site owner. The level remains up unless they remove it.";
-          message.disabled = true;
-          submit.textContent = "Close";
-          submit.type = "button";
-          submit.disabled = false;
-          submit.addEventListener("click", close, { once: true });
-        } catch (error) {
-          status.style.color = "#ffb5b5";
-          status.textContent = error.message || "Could not send the request. Please try again.";
-          submit.disabled = false;
-          cancel.disabled = false;
-        }
-      });
-
-      buttons.append(cancel, submit);
-      form.append(label, message, status, buttons);
-      dialog.append(title, levelInfo, help, form);
-      overlay.append(dialog);
-      document.body.append(overlay);
-      message.focus();
     };
     this._openPlayMenu = (onBack = null, onCovered = null) => {
       if (this._playOverlay) return;
@@ -827,36 +670,9 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
 
       const infoBtn2 = this.add.image(sideBtnX, sideBtnY0 + sideBtnGap * 3, "GJ_GameSheet03", "GJ_infoBtn_001.png")
         .setScrollFactor(0).setDepth(504).setScale(sideBtnScale).setInteractive();
-      if (lvl.source === "community") {
-        infoBtn2.setVisible(false).disableInteractive();
-        const requestY = sideBtnY0 + sideBtnGap * 3;
-        const requestBg = this.add.nineslice(
-          sideBtnX - 25, requestY, "GJ_button01", null, 190, 54, 18, 18, 18, 18
-        ).setScrollFactor(0).setDepth(504).setInteractive();
-        const requestText = this.add.bitmapText(
-          sideBtnX - 25, requestY - 2, "bigFont", "Request Removal", 19
-        ).setScrollFactor(0).setDepth(505).setOrigin(0.5);
-        this._fitBitmapText(requestText, 170);
-        this._makeCompositeBouncyButton(requestBg, [requestBg, requestText], 1, () => {
-          let owners;
-          try {
-            owners = JSON.parse(localStorage.getItem(COMMUNITY_OWNER_TOKENS_KEY) || "{}");
-          } catch (error) {
-            console.warn("Could not read community owner tokens", error);
-            alert("Could not check whether this browser published the level.");
-            return;
-          }
-          const ownerToken = owners[String(lvl.id)];
-          if (!ownerToken) {
-            alert("Only the browser that published this level can send a removal request.");
-            return;
-          }
-          this._openCommunityRemovalRequest(lvl, ownerToken);
-        });
-        this._playOverlayObjects.push(requestBg, requestText);
-      } else {
-        this._applyLockedGray(infoBtn2);
-      }
+      this._applyLockedGray(infoBtn2);
+      this._makeBouncyButton(infoBtn2, sideBtnScale, () => {
+      });
 
       const leaderboardBtn = this.add.image(sideBtnX, sideBtnY0 + sideBtnGap * 4, "GJ_GameSheet03", "GJ_levelLeaderboardBtn_001.png")
         .setScrollFactor(0).setDepth(504).setScale(sideBtnScale).setInteractive();
@@ -1037,39 +853,6 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       const _songChecked = !!_earlySongID && _earlySongID !== "0";
       if (_songChecked && !(await window.SongDB.isDownloaded(_earlySongID)) && !(await this._askPlayWithoutSong())) return false;
       hooks.start?.();
-
-      if (!_cachedLevelString && lvl.source === "community") {
-        const apiBase = (window._communityApiUrl || "").replace(/\/$/, "");
-        if (!apiBase) {
-          alert("The community level API is not set up yet.");
-          return false;
-        }
-        try {
-          hooks.loading?.(true);
-          const response = await fetch(
-            `${apiBase}/api/community/level?id=${encodeURIComponent(lvl.id)}`
-          );
-          const level = await response.json();
-          if (!response.ok) throw new Error(level.error || `HTTP ${response.status}`);
-          if (!level.levelString) throw new Error("The community level has no playable data.");
-          _cachedLevelString = level.levelString;
-          _cachedOfficialSong = Number(level.officialSong) || 0;
-          _cachedCustomSongID = level.customSongID || "";
-          _cachedSongOffset = 0;
-          await window.LevelDB.save(lvl.id, {
-            levelString: _cachedLevelString,
-            officialSong: _cachedOfficialSong,
-            customSongID: _cachedCustomSongID,
-            songOffset: _cachedSongOffset
-          });
-        } catch (err) {
-          console.warn("Failed to load community level", err);
-          hooks.loading?.(false);
-          alert(err.message || "Could not load this community level.");
-          return false;
-        }
-        hooks.loading?.(false);
-      }
 
       if (_cachedLevelString) {
         const isCustomSong = !!_cachedCustomSongID && _cachedCustomSongID !== "0";
@@ -1532,23 +1315,8 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         container.add(importBtn);
 
         const uploadedlvls = this.add.image(newBtnX - 1020, newBtnY + 5, "GJ_GameSheet03", "GJ_myServerBtn_001.png");
-        uploadedlvls.setInteractive();
-        const communityLabel = this.add.bitmapText(uploadedlvls.x, uploadedlvls.y + 38, "bigFont", "Community", 20)
-            .setOrigin(0.5).setDepth(103);
-        this._makeBouncyButton(uploadedlvls, 1, () => {
-            if (!window._communityApiUrl) {
-                alert("The community level library is not set up yet.");
-                return;
-            }
-            const query = window.prompt("Search community levels (leave blank to browse):", "");
-            if (query === null) return;
-            this._closeEditorMenu(false, () => this._openOnlineLevelsScene({
-                community: true,
-                query: query.trim()
-            }));
-        });
+        this._applyLockedGray(uploadedlvls);
         container.add(uploadedlvls);
-        container.add(communityLabel);
 
         const createdlistsBtn = this.add.image(newBtnX + 8, newBtnY - 112, "GJ_GameSheet03", "GJ_viewListsBtn_001.png").setScale(0.85);
         this._applyLockedGray(createdlistsBtn);
@@ -1943,64 +1711,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  }
  }, () => !playBtnLoading);
  const shareBtn = this.add.image(centerX + 220, btnY, "GJ_GameSheet03", "GJ_shareBtn_001.png").setInteractive().setScale(1.1);
- let shareBtnLoading = false;
- this._makeBouncyButton(shareBtn, 1.1, async () => {
-   if (shareBtnLoading) return;
-   const apiBase = (window._communityApiUrl || "").replace(/\/$/, "");
-   if (!apiBase) {
-     alert("The community level library is not set up yet.");
-     return;
-   }
-   if (!confirm(`Publish "${level.levelName}" to the public community library?`)) return;
-   const author = window.prompt("Name to show as the creator:", "Anonymous");
-   if (author === null) return;
-
-   shareBtnLoading = true;
-   shareBtn.disableInteractive();
-   try {
-     let levelString = level.levelString;
-     if (!levelString && window.LevelDB) {
-       const stored = await window.LevelDB.load(level.createdId);
-       levelString = stored && stored.levelString;
-     }
-     if (!levelString) throw new Error("Save the level in the editor before uploading it.");
-
-     const response = await fetch(`${apiBase}/api/community/upload`, {
-       method: "POST",
-       headers: { "Content-Type": "application/json" },
-       body: JSON.stringify({
-         name: level.levelName,
-         description: level.description || "",
-         author: author.trim() || "Anonymous",
-         levelString,
-         songId: Number(level.songId ?? -1),
-         songName: level.song || "Unknown",
-         length: Number(level.levelLength ?? 0)
-       })
-     });
-     const result = await response.json();
-     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
-     if (typeof result.ownerToken !== "string" || !result.id) {
-       throw new Error("The upload succeeded, but the server did not return the private ownership key. Contact the site owner before closing this page.");
-     }
-     try {
-       const ownerTokens = JSON.parse(localStorage.getItem(COMMUNITY_OWNER_TOKENS_KEY) || "{}");
-       ownerTokens[String(result.id)] = result.ownerToken;
-       localStorage.setItem(COMMUNITY_OWNER_TOKENS_KEY, JSON.stringify(ownerTokens));
-     } catch (error) {
-       console.error("Could not save the community level ownership key", error);
-       alert("Your level was published, but this browser could not save its private ownership key. Keep this browser's saved data to request removal.");
-       return;
-     }
-     alert("Level published! It is now available in Community Levels.");
-   } catch (error) {
-     console.error("Community level upload failed", error);
-     alert(error.message || "Could not publish this level.");
-   } finally {
-     shareBtnLoading = false;
-     if (shareBtn.scene) shareBtn.setInteractive();
-   }
- });
+ this._applyLockedGray(shareBtn);
  const backBtn = this.add.image(50, 48, "GJ_GameSheet03", "GJ_arrow_01_001.png").setFlipX(true).setFlipY(true).setRotation(Math.PI).setInteractive();
  this._makeBouncyButton(backBtn, 1, () => { this._closeLevelView(); });
  const deleteBtn = this.add.image(sw - 60, 55, "GJ_GameSheet03", "GJ_deleteBtn_001.png").setInteractive().setScale(1);
@@ -11128,13 +10839,11 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     const sh = screenHeight;
     const isFeatured = (params.type === 6);
     const shell = this._openListScene(
-      isFeatured ? "" : (params.community ? "Community Levels" : "Online Levels"),
+      isFeatured ? "" : "Online Levels",
       180,
       () => {
         this._onlineLevelsOverlay = null;
         if (isFeatured) {
-          this._openCreatorMenu();
-        } else if (params.community) {
           this._openCreatorMenu();
         } else {
           this._openSearchMenu();
@@ -11428,38 +11137,6 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       nextBtn.setVisible(false);
 
       try {
-        if (params.community) {
-          const apiBase = (window._communityApiUrl || "").replace(/\/$/, "");
-          if (!apiBase) throw new Error("Community level API is not configured.");
-          const searchUrl = new URL(`${apiBase}/api/community/search`);
-          searchUrl.searchParams.set("q", params.query || "");
-          searchUrl.searchParams.set("page", String(page));
-          const res = await fetch(searchUrl);
-          const result = await res.json();
-          if (!res.ok) throw new Error(result.error || `HTTP ${res.status}`);
-
-          _lastLevelData = Array.isArray(result.levels) ? result.levels : [];
-          _lastLevelStrs = _lastLevelData;
-          _knownMaxPages = Math.max(1, Number(result.pages) || 0);
-          const total = Number(result.total) || 0;
-          const start = total ? page * (Number(result.pageSize) || 20) + 1 : 0;
-          const end = Math.min(total, (page + 1) * (Number(result.pageSize) || 20));
-          pageLbl.setText(`${start} to ${end} of ${total}`);
-          spinSprite.setVisible(false);
-          refreshBtn.setVisible(true);
-          pageLbl.setVisible(true);
-          prevBtn.setVisible(page > 0);
-          nextBtn.setVisible(page + 1 < _knownMaxPages);
-          scrollOffsetY = 0;
-          _lastLevelData.forEach((levelData, idx) => {
-            const cellObjs = _buildLevelCell(levelData, idx);
-            activeCellObjs.push(...cellObjs);
-            addRow();
-          });
-          _loading = false;
-          return;
-        }
-
         let response = cache[page];
         if (!response) {
           const PROXY_BASE = (window._gdProxyUrl || "").replace(/\/$/, "");
@@ -11602,10 +11279,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       } catch (err) {
         spinSprite.setVisible(false);
         refreshBtn.setVisible(true);
-        if (!(err && err.message === "no results")) {
-          if (params.community) alert(err.message || "Could not search community levels.");
-          else this._showServerErrorPopup(null, err);
-        }
+        if (!(err && err.message === "no results")) this._showServerErrorPopup(null, err);
       }
       _loading = false;
     };

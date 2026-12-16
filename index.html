@@ -36,7 +36,7 @@
     <script>
         (function () {
             var NETLIFY_RELAY = "https://sunny-tulumba-d315c6.netlify.app";
-            // Set this to the Vercel project URL to enable the community library and GD proxy.
+            // Set this to the Vercel project URL to enable the GD proxy.
             var OWN_VERCEL_PROXY = "https://web-dashers-vercel.vercel.app";
             // Set this to your own Netlify site's URL after deploying the proxy.
             var OWN_NETLIFY_PROXY = "https://geodassh.netlify.app";
@@ -51,7 +51,6 @@
             ]);
             window._gdProxyUrl = GD_PROXY_HOSTS[0];
             window._gdProxyHosts = GD_PROXY_HOSTS;
-            window._communityApiUrl = OWN_VERCEL_PROXY;
             var activeIndex = 0;
             var fallbackSince = 0;
             var nativeFetch = window.fetch.bind(window);
