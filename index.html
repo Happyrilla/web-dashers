@@ -88,6 +88,165 @@
             try { songInfoCache = JSON.parse(localStorage.getItem(SONG_INFO_KEY) || "{}") || {}; } catch (e) {}
             var songInfoMissing = {};
             var songInfoPending = {};
+            var proxyDiagnostics = window._gdProxyDiagnostics = { events: [], maxEvents: 50 };
+            var clientErrors = window._gdClientErrors = [];
+            function safeTarget(url) {
+                try {
+                    var parsed = new URL(url, window.location.href);
+                    return {
+                        origin: parsed.origin,
+                        path: parsed.pathname,
+                        queryKeys: Array.from(parsed.searchParams.keys())
+                    };
+                } catch (e) {
+                    return { path: String(url).split("?")[0] };
+                }
+            }
+            function recordProxyEvent(event) {
+                proxyDiagnostics.events.push(Object.assign({ time: new Date().toISOString() }, event));
+                if (proxyDiagnostics.events.length > proxyDiagnostics.maxEvents) {
+                    proxyDiagnostics.events.splice(0, proxyDiagnostics.events.length - proxyDiagnostics.maxEvents);
+                }
+            }
+            function recordClientError(event) {
+                clientErrors.push(Object.assign({ time: new Date().toISOString() }, event));
+                if (clientErrors.length > 30) clientErrors.shift();
+            }
+            window.addEventListener("error", function (event) {
+                var target = event.target;
+                if (target && target !== window) {
+                    var source = target.currentSrc || target.src || target.href || "";
+                    recordClientError({
+                        type: "resource-error",
+                        element: target.tagName || null,
+                        target: source ? safeTarget(source) : null
+                    });
+                    return;
+                }
+                recordClientError({
+                    type: "javascript-error",
+                    message: event.message || null,
+                    source: event.filename ? safeTarget(event.filename) : null,
+                    line: event.lineno || null,
+                    column: event.colno || null,
+                    error: event.error ? {
+                        name: event.error.name || null,
+                        message: event.error.message || String(event.error),
+                        stack: event.error.stack || null
+                    } : null
+                });
+            }, true);
+            window.addEventListener("unhandledrejection", function (event) {
+                var reason = event.reason;
+                recordClientError({
+                    type: "unhandled-rejection",
+                    error: reason ? {
+                        name: reason.name || null,
+                        message: reason.message || String(reason),
+                        stack: reason.stack || null
+                    } : null
+                });
+            });
+            function safePreview(text) {
+                return text.slice(0, 500).replace(/((?:password|secret|token|gjp|auth)[^=:\s]*[=:]\s*)[^&\s]*/ig, "$1[redacted]");
+            }
+            function readResponsePreview(response) {
+                var body = response.clone().body;
+                if (!body) return Promise.resolve("");
+                var reader = body.getReader();
+                var chunks = [];
+                var length = 0;
+                function decode() {
+                    var bytes = new Uint8Array(length);
+                    var offset = 0;
+                    chunks.forEach(function (chunk) {
+                        bytes.set(chunk, offset);
+                        offset += chunk.byteLength;
+                    });
+                    return new TextDecoder().decode(bytes);
+                }
+                function readNext() {
+                    return reader.read().then(function (result) {
+                        if (result.done) return decode();
+                        var chunk = result.value;
+                        var remaining = 500 - length;
+                        if (chunk.byteLength > remaining) chunk = chunk.slice(0, remaining);
+                        chunks.push(chunk);
+                        length += chunk.byteLength;
+                        if (length >= 500) {
+                            reader.cancel().catch(function () {});
+                            return decode();
+                        }
+                        return readNext();
+                    });
+                }
+                return readNext();
+            }
+            function requestDetails(input, init, url) {
+                var body = init && typeof init.body === "string" ? init.body : "";
+                return {
+                    method: (init && init.method) || (isRequestObject(input) && input.method) || "GET",
+                    target: safeTarget(url),
+                    bodyLength: body.length,
+                    bodyFields: body ? body.split("&").map(function (part) {
+                        return part.split("=")[0].replace(/\+/g, " ");
+                    }).filter(Boolean) : []
+                };
+            }
+            function isRequestObject(input) {
+                return (typeof Request !== "undefined") && input instanceof Request;
+            }
+            function recordProxyResponse(host, details, response) {
+                var event = {
+                    type: "proxy-response",
+                    proxy: safeTarget(host),
+                    target: details.target,
+                    method: details.method,
+                    bodyLength: details.bodyLength,
+                    bodyFields: details.bodyFields,
+                    status: response.status,
+                    statusText: response.statusText,
+                    headers: {
+                        contentType: response.headers.get("Content-Type"),
+                        allowOrigin: response.headers.get("Access-Control-Allow-Origin"),
+                        requestId: response.headers.get("x-nf-request-id")
+                    }
+                };
+                if (response.ok) {
+                    recordProxyEvent(event);
+                    return Promise.resolve();
+                }
+                return readResponsePreview(response).then(function (text) {
+                    event.responsePreview = safePreview(text);
+                    recordProxyEvent(event);
+                }).catch(function (error) {
+                    event.responseReadError = error && error.message ? error.message : String(error);
+                    recordProxyEvent(event);
+                });
+            }
+            window._logGdServerError = function (message, error) {
+                var report = {
+                    time: new Date().toISOString(),
+                    message: message || null,
+                    page: {
+                        origin: window.location.origin,
+                        path: window.location.pathname,
+                        userAgent: navigator.userAgent
+                    },
+                    proxy: {
+                        active: window._gdProxyUrl ? safeTarget(window._gdProxyUrl) : null,
+                        configured: (window._gdProxyHosts || []).map(safeTarget)
+                    },
+                    error: error ? {
+                        name: error.name || null,
+                        message: error.message || String(error),
+                        stack: error.stack || null
+                    } : null,
+                    recentClientErrors: clientErrors.slice(),
+                    recentProxyEvents: proxyDiagnostics.events.slice()
+                };
+                console.error("[Web Dashers] Server error diagnostics", report);
+            };
             function songInfoResponse(text, status) {
                 return new Response(text, { status: status, headers: { "Content-Type": "text/plain" } });
             }
@@ -116,7 +275,7 @@
                 return songInfoPending[id].then(function (r) { return songInfoResponse(r.text, r.status); });
             }
             window.fetch = function (input, init) {
-                var isRequestObj = (typeof Request !== "undefined") && (input instanceof Request);
+                var isRequestObj = isRequestObject(input);
                 var url = isRequestObj ? input.url : input;
                 if (typeof url !== "string") {
                     return nativeFetch(input, init);
@@ -132,6 +291,7 @@
                     var host = GD_PROXY_HOSTS[hostIndex];
                     var attemptUrl = withHost(url, oldHost, host);
                     var attemptInput = isRequestObj ? new Request(attemptUrl, input) : attemptUrl;
+                    var details = requestDetails(input, init, attemptUrl);
                     var canRetry = attempts < GD_PROXY_HOSTS.length - 1;
                     function next() {
                         attempts++;
@@ -145,21 +305,43 @@
                     }
 
                     return nativeFetch(attemptInput, init).then(function (res) {
-                        if (!res.ok && canRetry) return next();
-                        if (!res.ok || isAudio) return accept(res);
-                        var peek = res.clone().body;
-                        var peekReader = peek && peek.getReader();
-                        var firstChunk = peekReader ? peekReader.read().then(function (r) {
-                            peekReader.cancel().catch(function () {});
-                            return r.value ? new TextDecoder().decode(r.value.slice(0, 64)) : "";
-                        }) : Promise.resolve("");
-                        return firstChunk.then(function (text) {
-                            if (!isBlockPage(text)) return accept(res);
-                            if (canRetry) return next();
-                            return new Response("-1", { status: 502 });
+                        return recordProxyResponse(host, details, res).then(function () {
+                            if (!res.ok && canRetry) return next();
+                            if (!res.ok || isAudio) return accept(res);
+                            var peek = res.clone().body;
+                            var peekReader = peek && peek.getReader();
+                            var firstChunk = peekReader ? peekReader.read().then(function (r) {
+                                peekReader.cancel().catch(function () {});
+                                return r.value ? new TextDecoder().decode(r.value.slice(0, 64)) : "";
+                            }) : Promise.resolve("");
+                            return firstChunk.then(function (text) {
+                                if (!isBlockPage(text)) return accept(res);
+                                recordProxyEvent({
+                                    type: "proxy-block-page",
+                                    proxy: safeTarget(host),
+                                    target: details.target,
+                                    method: details.method,
+                                    status: res.status,
+                                    preview: text.slice(0, 64)
+                                });
+                                if (canRetry) return next();
+                                return new Response("-1", { status: 502 });
+                            });
                         });
                     }, function (err) {
                         lastError = err;
+                        recordProxyEvent({
+                            type: "proxy-network-error",
+                            proxy: safeTarget(host),
+                            target: details.target,
+                            method: details.method,
+                            bodyLength: details.bodyLength,
+                            bodyFields: details.bodyFields,
+                            error: {
+                                name: err && err.name ? err.name : null,
+                                message: err && err.message ? err.message : String(err)
+                            }
+                        });
                         if (attempts < GD_PROXY_HOSTS.length - 1) {
                             attempts++;
                             var nextIndex = (hostIndex + 1) % GD_PROXY_HOSTS.length;
@@ -185,7 +367,7 @@
     <script defer src="assets/scripts/core/audio.js?v=2"></script>
     <script defer src="assets/scripts/core/loading-screen.js?v=8"></script>
     <script defer src="assets/scripts/core/level-editor.js?v=7"></script>
-    <script defer src="assets/scripts/core/ui-scene.js?v=4"></script>
+    <script defer src="assets/scripts/core/ui-scene.js?v=6"></script>
     <script defer src="assets/scripts/core/game-scene.js?latest50"></script>
     <script defer src="assets/scripts/core/main.js?v=5"></script>
     <script>

@@ -757,7 +757,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
               console.log('Download cancelled.');
             } else {
               console.warn("Failed to download song:", err);
-              this._showServerErrorPopup();
+              this._showServerErrorPopup(null, err);
             }
           } finally {
             isDownloading = false;
@@ -995,7 +995,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         return true;
       } catch (err) {
         console.warn("Failed to start online level", err);
-        this._showServerErrorPopup();
+        this._showServerErrorPopup(null, err);
         return false;
       }
     };
@@ -1059,7 +1059,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         this._closePlayMenu(false, () => this._openLevelView(newLevel));
       } catch (err) {
         console.warn("Failed to duplicate level to editor:", err);
-        this._showServerErrorPopup();
+        this._showServerErrorPopup(null, err);
       }
     };
     this._openEditorMenu = (onCovered = null) => {
@@ -2301,7 +2301,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           try {
             await _doSearchInner(levelId);
           } catch (err) {
-            this._showServerErrorPopup();
+            this._showServerErrorPopup(null, err);
           } finally {
             _loading = false;
           }
@@ -6328,12 +6328,15 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._reqpopup = null;
     }
   }
-  _showServerErrorPopup(message) {
+  _showServerErrorPopup(message, error) {
     if (!this.sys.isActive()) return;
     const W = 450, H = 130;
     if (this._serverErrorPopup && this._serverErrorPopup.scene) {
       this._serverErrorTimer.remove(false);
       this._serverErrorTimer = this.time.delayedCall(4000, () => this._hideServerErrorPopup());
+      if (typeof window._logGdServerError === "function") {
+        window._logGdServerError(message || "Server error popup shown", error);
+      }
       return;
     }
     const box = this.add.container(screenWidth + W / 2 + 15, 15 + H / 2).setScrollFactor(0).setDepth(2000);
@@ -6351,6 +6354,9 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     box.add([bg, icon, title, body]);
     this.tweens.add({ targets: box, x: screenWidth - W / 2 - 15, duration: 450, ease: "Cubic.Out" });
     this._serverErrorTimer = this.time.delayedCall(4000, () => this._hideServerErrorPopup());
+    if (typeof window._logGdServerError === "function") {
+      window._logGdServerError(message || "Server error popup shown", error);
+    }
   }
   _hideServerErrorPopup() {
     const box = this._serverErrorPopup;
@@ -7187,10 +7193,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       if (spin.scene) spin.destroy();
     };
 
-    const showError = () => {
+    const showError = (error) => {
       if (!alive()) return;
       stopSpin();
-      this._showServerErrorPopup();
+      this._showServerErrorPopup(null, error);
     };
 
     const _diffFrames = [
@@ -7303,7 +7309,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       renderCell(lvl);
     }).catch((err) => {
       console.warn(`${kind} level failed`, err);
-      showError();
+      showError(err);
     });
   }
   _specialLevelStyles() {
@@ -11273,7 +11279,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       } catch (err) {
         spinSprite.setVisible(false);
         refreshBtn.setVisible(true);
-        if (!(err && err.message === "no results")) this._showServerErrorPopup();
+        if (!(err && err.message === "no results")) this._showServerErrorPopup(null, err);
       }
       _loading = false;
     };

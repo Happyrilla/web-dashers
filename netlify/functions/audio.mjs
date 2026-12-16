@@ -8,6 +8,7 @@ const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Range",
+  "Access-Control-Expose-Headers": "X-Nf-Request-Id",
 };
 const isAllowedUrl = (url) =>
   url.protocol === "https:" && SONG_HOSTS.some((host) => host.test(url.hostname));
