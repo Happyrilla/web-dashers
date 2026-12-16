@@ -8,6 +8,7 @@
     "api/audio.js": { "maxDuration": 60 },
     "api/community/upload.js": { "maxDuration": 15 },
     "api/community/search.js": { "maxDuration": 15 },
-    "api/community/level.js": { "maxDuration": 15 }
+    "api/community/level.js": { "maxDuration": 15 },
+    "api/community/removal-request.js": { "maxDuration": 15 }
   }
 }

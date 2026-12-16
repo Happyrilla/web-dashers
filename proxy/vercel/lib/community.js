@@ -1,11 +1,12 @@
 import { neon } from "@neondatabase/serverless";
-import { createHash, createHmac, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 
 const RATE_LIMITS = {
   search: { limit: 60, windowMs: 60_000 },
   download: { limit: 120, windowMs: 60_000 },
   upload: { limit: 5, windowMs: 60 * 60_000 },
+  removal: { limit: 5, windowMs: 60 * 60_000 },
 };
 const MAX_LEVEL_DATA_LENGTH = 1_000_000;
 let schemaPromise;
@@ -37,8 +38,13 @@ export async function ensureCommunitySchema(sql) {
           song_name TEXT NOT NULL DEFAULT 'Stereo Madness',
           level_length SMALLINT NOT NULL DEFAULT 0,
           content_hash TEXT NOT NULL UNIQUE,
+          owner_token_hash TEXT,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+      `;
+      await sql`
+        ALTER TABLE community_levels
+        ADD COLUMN IF NOT EXISTS owner_token_hash TEXT
       `;
       await sql`
         CREATE INDEX IF NOT EXISTS community_levels_created_idx
@@ -113,6 +119,35 @@ export function normalizeUpload(payload) {
       contentHash: createHash("sha256").update(levelData).digest("hex"),
     },
   };
+}
+
+export function createOwnerToken() {
+  const token = randomBytes(32).toString("base64url");
+  return { token, hash: hashOwnerToken(token) };
+}
+
+export function hashOwnerToken(token) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function ownerTokenMatches(token, expectedHash) {
+  if (
+    typeof token !== "string"
+    || !/^[A-Za-z0-9_-]{43}$/.test(token)
+    || typeof expectedHash !== "string"
+    || !/^[a-f0-9]{64}$/.test(expectedHash)
+  ) {
+    return false;
+  }
+  const providedHash = Buffer.from(hashOwnerToken(token), "hex");
+  const storedHash = Buffer.from(expectedHash, "hex");
+  return timingSafeEqual(providedHash, storedHash);
+}
+
+export function normalizeRemovalMessage(value) {
+  const message = normalizeText(value, 1000);
+  if (message.length < 10) return { error: "Please explain why the level should be removed (at least 10 characters)." };
+  return { value: message };
 }
 
 export async function checkRateLimit(sql, request, action) {

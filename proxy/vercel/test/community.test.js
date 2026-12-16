@@ -3,11 +3,17 @@ import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import {
   checkRateLimit,
+  createOwnerToken,
+  ensureCommunitySchema,
   getDatabaseConnectionString,
+  hashOwnerToken,
   isCommunityId,
   jsonResponse,
+  normalizeRemovalMessage,
   normalizeUpload,
+  ownerTokenMatches,
 } from "../lib/community.js";
+import { POST as submitRemovalRequest } from "../api/community/removal-request.js";
 
 const levelString = gzipSync(Buffer.from("1,1,2,0;1,2,3,4"))
   .toString("base64")
@@ -55,6 +61,45 @@ test("rejects malformed or oversized level data", () => {
 test("accepts only UUID community level identifiers", () => {
   assert.equal(isCommunityId("43ba0e89-9942-4c54-a423-a0201d720724"), true);
   assert.equal(isCommunityId("1 OR 1=1"), false);
+});
+
+test("owner tokens are random, hashed for storage, and reject mismatches", () => {
+  const first = createOwnerToken();
+  const second = createOwnerToken();
+  assert.notEqual(first.token, second.token);
+  assert.equal(first.hash, hashOwnerToken(first.token));
+  assert.equal(ownerTokenMatches(first.token, first.hash), true);
+  assert.equal(ownerTokenMatches(second.token, first.hash), false);
+  assert.equal(ownerTokenMatches("invalid-token", first.hash), false);
+});
+
+test("requires a meaningful removal request message", () => {
+  assert.match(normalizeRemovalMessage("too short").error, /at least 10 characters/);
+  assert.equal(normalizeRemovalMessage("This level contains stolen content.").value, "This level contains stolen content.");
+});
+
+test("adds the owner-token column when initializing an existing library", async () => {
+  const statements = [];
+  const sql = async strings => {
+    statements.push(strings.join(" "));
+    return [];
+  };
+  await ensureCommunitySchema(sql);
+  assert.ok(statements.some(statement => /ALTER TABLE community_levels/.test(statement)));
+  assert.ok(statements.some(statement => /owner_token_hash TEXT/.test(statement)));
+});
+
+test("rejects malformed removal requests before contacting services", async () => {
+  const response = await submitRemovalRequest(new Request("https://example.test/api/community/removal-request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      levelId: "43ba0e89-9942-4c54-a423-a0201d720724",
+      ownerToken: "invalid-token",
+      message: "Too short",
+    }),
+  }));
+  assert.equal(response.status, 400);
 });
 
 test("returns a retry delay when the database rate limit is exhausted", async () => {

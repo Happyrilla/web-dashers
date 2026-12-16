@@ -1,5 +1,6 @@
 import {
   checkRateLimit,
+  createOwnerToken,
   ensureCommunitySchema,
   getDatabase,
   jsonResponse,
@@ -43,14 +44,15 @@ export async function POST(request) {
     }
 
     const level = normalized.value;
+    const ownerToken = createOwnerToken();
     const rows = await sql`
       INSERT INTO community_levels (
         id, level_name, description, creator_name, level_data,
-        song_id, song_name, level_length, content_hash
+        song_id, song_name, level_length, content_hash, owner_token_hash
       ) VALUES (
         ${level.id}, ${level.levelName}, ${level.description}, ${level.creatorName},
         ${level.levelData}, ${level.songId}, ${level.songName}, ${level.levelLength},
-        ${level.contentHash}
+        ${level.contentHash}, ${ownerToken.hash}
       )
       ON CONFLICT (content_hash) DO NOTHING
       RETURNING id
@@ -59,7 +61,7 @@ export async function POST(request) {
     if (!rows.length) {
       return jsonResponse({ error: "That level is already in the community library." }, 409);
     }
-    return jsonResponse({ id: rows[0].id }, 201);
+    return jsonResponse({ id: rows[0].id, ownerToken: ownerToken.token }, 201);
   } catch (error) {
     console.error("Community level upload failed", error);
     return jsonResponse({ error: "The community library is temporarily unavailable." }, 503);
