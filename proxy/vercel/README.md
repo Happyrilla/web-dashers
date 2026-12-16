@@ -18,7 +18,7 @@ Or from this folder with the Vercel CLI: `npx vercel --prod`.
 
 The community library stores levels created in Web Dashers and is separate from the official Geometry Dash servers. Local levels remain private until their creator uses the share button. Published levels are immediately public and searchable.
 
-1. Add a Neon Postgres database to this Vercel project using the Vercel Marketplace. Make sure the integration provides `DATABASE_URL` to the project.
+1. Add a Neon Postgres database to this Vercel project using the Vercel Marketplace. Make sure the integration provides `WEB_DASHERS_DATABASE_URL` to the project. The API also accepts `DATABASE_URL` as a fallback.
 2. Set `OWN_VERCEL_PROXY` in the root `index.html` to this Vercel deployment URL. The same setting enables both the existing GD proxy and community API.
 3. Redeploy the GitHub Pages site. The API creates its tables automatically the first time a library endpoint is used.
 

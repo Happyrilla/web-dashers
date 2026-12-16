@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import {
   checkRateLimit,
+  getDatabaseConnectionString,
   isCommunityId,
   jsonResponse,
   normalizeUpload,
@@ -57,8 +58,8 @@ test("accepts only UUID community level identifiers", () => {
 });
 
 test("returns a retry delay when the database rate limit is exhausted", async () => {
-  const previousUrl = process.env.DATABASE_URL;
-  process.env.DATABASE_URL = "test-database-connection-string";
+  const previousUrl = process.env.WEB_DASHERS_DATABASE_URL;
+  process.env.WEB_DASHERS_DATABASE_URL = "test-database-connection-string";
   try {
     const result = await checkRateLimit(
       async () => [],
@@ -68,8 +69,23 @@ test("returns a retry delay when the database rate limit is exhausted", async ()
     assert.equal(result.allowed, false);
     assert.ok(result.retryAfter > 0);
   } finally {
-    if (previousUrl === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = previousUrl;
+    if (previousUrl === undefined) delete process.env.WEB_DASHERS_DATABASE_URL;
+    else process.env.WEB_DASHERS_DATABASE_URL = previousUrl;
+  }
+});
+
+test("prefers the WEB_DASHERS-prefixed database environment variable", () => {
+  const previousDatabaseUrl = process.env.DATABASE_URL;
+  const previousPrefixedUrl = process.env.WEB_DASHERS_DATABASE_URL;
+  process.env.DATABASE_URL = "legacy-database-url";
+  process.env.WEB_DASHERS_DATABASE_URL = "prefixed-database-url";
+  try {
+    assert.equal(getDatabaseConnectionString(), "prefixed-database-url");
+  } finally {
+    if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previousDatabaseUrl;
+    if (previousPrefixedUrl === undefined) delete process.env.WEB_DASHERS_DATABASE_URL;
+    else process.env.WEB_DASHERS_DATABASE_URL = previousPrefixedUrl;
   }
 });
 

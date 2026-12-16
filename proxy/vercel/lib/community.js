@@ -11,9 +11,16 @@ const MAX_LEVEL_DATA_LENGTH = 1_000_000;
 let schemaPromise;
 
 export function getDatabase() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL is not configured");
+  const connectionString = getDatabaseConnectionString();
   return neon(connectionString);
+}
+
+export function getDatabaseConnectionString() {
+  const connectionString = process.env.WEB_DASHERS_DATABASE_URL || process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("WEB_DASHERS_DATABASE_URL is not configured");
+  }
+  return connectionString;
 }
 
 export async function ensureCommunitySchema(sql) {
@@ -112,8 +119,7 @@ export async function checkRateLimit(sql, request, action) {
   const policy = RATE_LIMITS[action];
   if (!policy) throw new Error(`Unknown rate-limit action: ${action}`);
 
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL is not configured");
+  const connectionString = getDatabaseConnectionString();
 
   const ip = request.headers.get("x-real-ip")
     || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
