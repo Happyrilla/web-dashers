@@ -36,9 +36,13 @@
     <script>
         (function () {
             var NETLIFY_RELAY = "https://sunny-tulumba-d315c6.netlify.app";
+            // Set this to the Vercel project URL to enable the community library and GD proxy.
+            var OWN_VERCEL_PROXY = "";
             // Set this to your own Netlify site's URL after deploying the proxy.
             var OWN_NETLIFY_PROXY = "https://geodassh.netlify.app";
-            var GD_PROXY_HOSTS = (OWN_NETLIFY_PROXY ? [OWN_NETLIFY_PROXY] : []).concat([
+            var GD_PROXY_HOSTS = (OWN_VERCEL_PROXY ? [OWN_VERCEL_PROXY] : [])
+                .concat(OWN_NETLIFY_PROXY ? [OWN_NETLIFY_PROXY] : [])
+                .concat([
                 "https://ishy-gd-proxy.ishanarunraj.workers.dev",
                 NETLIFY_RELAY,
                 "https://gd-proxy.webdashers.workers.dev",
@@ -47,6 +51,7 @@
             ]);
             window._gdProxyUrl = GD_PROXY_HOSTS[0];
             window._gdProxyHosts = GD_PROXY_HOSTS;
+            window._communityApiUrl = OWN_VERCEL_PROXY;
             var activeIndex = 0;
             var fallbackSince = 0;
             var nativeFetch = window.fetch.bind(window);
@@ -367,7 +372,7 @@
     <script defer src="assets/scripts/core/audio.js?v=2"></script>
     <script defer src="assets/scripts/core/loading-screen.js?v=8"></script>
     <script defer src="assets/scripts/core/level-editor.js?v=7"></script>
-    <script defer src="assets/scripts/core/ui-scene.js?v=6"></script>
+    <script defer src="assets/scripts/core/ui-scene.js?v=7"></script>
     <script defer src="assets/scripts/core/game-scene.js?latest50"></script>
     <script defer src="assets/scripts/core/main.js?v=5"></script>
     <script>

@@ -44,7 +44,11 @@
 
 ### Hosting your own online-level proxy
 
-GitHub Pages only hosts the game files; it cannot run the server-side proxy required for online levels. This fork includes a Netlify Functions proxy. See [`netlify/README.md`](netlify/README.md) for deployment steps. Netlify usage limits and Boomlings' host filtering still apply.
+GitHub Pages only hosts the game files; it cannot run the server-side proxy required for online levels. This fork includes Netlify Functions and Vercel API proxy options. See [`netlify/README.md`](netlify/README.md) or [`proxy/vercel/README.md`](proxy/vercel/README.md) for deployment steps. Hosting limits and Boomlings' host filtering still apply.
+
+### Hosting a community level library
+
+The built-in editor saves levels in the current browser by default. To let players publish and search levels for this site, deploy the Vercel API and connect a Neon Postgres database. See [`proxy/vercel/README.md`](proxy/vercel/README.md) for setup and quota details.
 
 ## Existing Features that are Bugged and are Planned on being Improved
 - **Slopes** - Slopes are in game but extremely buggy in most Gamemodes but makes more levels possible than without them.

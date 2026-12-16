@@ -406,6 +406,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
             length: lvl.length || 0,
             featured: !!lvl.featured,
             epic: lvl.epic || 0,
+            source: lvl.source || null,
             savedAt: Date.now(),
             songOffset: (_globalMatches && window._onlineSongOffset) || 0
           });
@@ -853,6 +854,39 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       const _songChecked = !!_earlySongID && _earlySongID !== "0";
       if (_songChecked && !(await window.SongDB.isDownloaded(_earlySongID)) && !(await this._askPlayWithoutSong())) return false;
       hooks.start?.();
+
+      if (!_cachedLevelString && lvl.source === "community") {
+        const apiBase = (window._communityApiUrl || "").replace(/\/$/, "");
+        if (!apiBase) {
+          alert("The community level API is not set up yet.");
+          return false;
+        }
+        try {
+          hooks.loading?.(true);
+          const response = await fetch(
+            `${apiBase}/api/community/level?id=${encodeURIComponent(lvl.id)}`
+          );
+          const level = await response.json();
+          if (!response.ok) throw new Error(level.error || `HTTP ${response.status}`);
+          if (!level.levelString) throw new Error("The community level has no playable data.");
+          _cachedLevelString = level.levelString;
+          _cachedOfficialSong = Number(level.officialSong) || 0;
+          _cachedCustomSongID = level.customSongID || "";
+          _cachedSongOffset = 0;
+          await window.LevelDB.save(lvl.id, {
+            levelString: _cachedLevelString,
+            officialSong: _cachedOfficialSong,
+            customSongID: _cachedCustomSongID,
+            songOffset: _cachedSongOffset
+          });
+        } catch (err) {
+          console.warn("Failed to load community level", err);
+          hooks.loading?.(false);
+          alert(err.message || "Could not load this community level.");
+          return false;
+        }
+        hooks.loading?.(false);
+      }
 
       if (_cachedLevelString) {
         const isCustomSong = !!_cachedCustomSongID && _cachedCustomSongID !== "0";
@@ -1315,8 +1349,23 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         container.add(importBtn);
 
         const uploadedlvls = this.add.image(newBtnX - 1020, newBtnY + 5, "GJ_GameSheet03", "GJ_myServerBtn_001.png");
-        this._applyLockedGray(uploadedlvls);
+        uploadedlvls.setInteractive();
+        const communityLabel = this.add.bitmapText(uploadedlvls.x, uploadedlvls.y + 38, "bigFont", "Community", 20)
+            .setOrigin(0.5).setDepth(103);
+        this._makeBouncyButton(uploadedlvls, 1, () => {
+            if (!window._communityApiUrl) {
+                alert("The community level library is not set up yet.");
+                return;
+            }
+            const query = window.prompt("Search community levels (leave blank to browse):", "");
+            if (query === null) return;
+            this._closeEditorMenu(false, () => this._openOnlineLevelsScene({
+                community: true,
+                query: query.trim()
+            }));
+        });
         container.add(uploadedlvls);
+        container.add(communityLabel);
 
         const createdlistsBtn = this.add.image(newBtnX + 8, newBtnY - 112, "GJ_GameSheet03", "GJ_viewListsBtn_001.png").setScale(0.85);
         this._applyLockedGray(createdlistsBtn);
@@ -1711,7 +1760,52 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  }
  }, () => !playBtnLoading);
  const shareBtn = this.add.image(centerX + 220, btnY, "GJ_GameSheet03", "GJ_shareBtn_001.png").setInteractive().setScale(1.1);
- this._applyLockedGray(shareBtn);
+ let shareBtnLoading = false;
+ this._makeBouncyButton(shareBtn, 1.1, async () => {
+   if (shareBtnLoading) return;
+   const apiBase = (window._communityApiUrl || "").replace(/\/$/, "");
+   if (!apiBase) {
+     alert("The community level library is not set up yet.");
+     return;
+   }
+   if (!confirm(`Publish "${level.levelName}" to the public community library?`)) return;
+   const author = window.prompt("Name to show as the creator:", "Anonymous");
+   if (author === null) return;
+
+   shareBtnLoading = true;
+   shareBtn.disableInteractive();
+   try {
+     let levelString = level.levelString;
+     if (!levelString && window.LevelDB) {
+       const stored = await window.LevelDB.load(level.createdId);
+       levelString = stored && stored.levelString;
+     }
+     if (!levelString) throw new Error("Save the level in the editor before uploading it.");
+
+     const response = await fetch(`${apiBase}/api/community/upload`, {
+       method: "POST",
+       headers: { "Content-Type": "application/json" },
+       body: JSON.stringify({
+         name: level.levelName,
+         description: level.description || "",
+         author: author.trim() || "Anonymous",
+         levelString,
+         songId: Number(level.songId ?? -1),
+         songName: level.song || "Unknown",
+         length: Number(level.levelLength ?? 0)
+       })
+     });
+     const result = await response.json();
+     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+     alert("Level published! It is now available in Community Levels.");
+   } catch (error) {
+     console.error("Community level upload failed", error);
+     alert(error.message || "Could not publish this level.");
+   } finally {
+     shareBtnLoading = false;
+     if (shareBtn.scene) shareBtn.setInteractive();
+   }
+ });
  const backBtn = this.add.image(50, 48, "GJ_GameSheet03", "GJ_arrow_01_001.png").setFlipX(true).setFlipY(true).setRotation(Math.PI).setInteractive();
  this._makeBouncyButton(backBtn, 1, () => { this._closeLevelView(); });
  const deleteBtn = this.add.image(sw - 60, 55, "GJ_GameSheet03", "GJ_deleteBtn_001.png").setInteractive().setScale(1);
@@ -10839,11 +10933,13 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     const sh = screenHeight;
     const isFeatured = (params.type === 6);
     const shell = this._openListScene(
-      isFeatured ? "" : "Online Levels",
+      isFeatured ? "" : (params.community ? "Community Levels" : "Online Levels"),
       180,
       () => {
         this._onlineLevelsOverlay = null;
         if (isFeatured) {
+          this._openCreatorMenu();
+        } else if (params.community) {
           this._openCreatorMenu();
         } else {
           this._openSearchMenu();
@@ -11137,6 +11233,38 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       nextBtn.setVisible(false);
 
       try {
+        if (params.community) {
+          const apiBase = (window._communityApiUrl || "").replace(/\/$/, "");
+          if (!apiBase) throw new Error("Community level API is not configured.");
+          const searchUrl = new URL(`${apiBase}/api/community/search`);
+          searchUrl.searchParams.set("q", params.query || "");
+          searchUrl.searchParams.set("page", String(page));
+          const res = await fetch(searchUrl);
+          const result = await res.json();
+          if (!res.ok) throw new Error(result.error || `HTTP ${res.status}`);
+
+          _lastLevelData = Array.isArray(result.levels) ? result.levels : [];
+          _lastLevelStrs = _lastLevelData;
+          _knownMaxPages = Math.max(1, Number(result.pages) || 0);
+          const total = Number(result.total) || 0;
+          const start = total ? page * (Number(result.pageSize) || 20) + 1 : 0;
+          const end = Math.min(total, (page + 1) * (Number(result.pageSize) || 20));
+          pageLbl.setText(`${start} to ${end} of ${total}`);
+          spinSprite.setVisible(false);
+          refreshBtn.setVisible(true);
+          pageLbl.setVisible(true);
+          prevBtn.setVisible(page > 0);
+          nextBtn.setVisible(page + 1 < _knownMaxPages);
+          scrollOffsetY = 0;
+          _lastLevelData.forEach((levelData, idx) => {
+            const cellObjs = _buildLevelCell(levelData, idx);
+            activeCellObjs.push(...cellObjs);
+            addRow();
+          });
+          _loading = false;
+          return;
+        }
+
         let response = cache[page];
         if (!response) {
           const PROXY_BASE = (window._gdProxyUrl || "").replace(/\/$/, "");
@@ -11279,7 +11407,10 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
       } catch (err) {
         spinSprite.setVisible(false);
         refreshBtn.setVisible(true);
-        if (!(err && err.message === "no results")) this._showServerErrorPopup(null, err);
+        if (!(err && err.message === "no results")) {
+          if (params.community) alert(err.message || "Could not search community levels.");
+          else this._showServerErrorPopup(null, err);
+        }
       }
       _loading = false;
     };

@@ -1,5 +1,14 @@
 {
   "name": "web-dashers-gd-proxy",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2"
+  }
 }
