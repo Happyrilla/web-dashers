@@ -36,13 +36,15 @@
     <script>
         (function () {
             var NETLIFY_RELAY = "https://sunny-tulumba-d315c6.netlify.app";
-            var GD_PROXY_HOSTS = [
+            // Set this to your own Netlify site's URL after deploying the proxy.
+            var OWN_NETLIFY_PROXY = "";
+            var GD_PROXY_HOSTS = (OWN_NETLIFY_PROXY ? [OWN_NETLIFY_PROXY] : []).concat([
                 "https://ishy-gd-proxy.ishanarunraj.workers.dev",
                 NETLIFY_RELAY,
                 "https://gd-proxy.webdashers.workers.dev",
                 "https://gd-proxy-v2.theblehlollipop.workers.dev/",
                 "https://webdashers.tungfallback.workers.dev/"
-            ];
+            ]);
             window._gdProxyUrl = GD_PROXY_HOSTS[0];
             window._gdProxyHosts = GD_PROXY_HOSTS;
             var activeIndex = 0;

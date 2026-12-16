@@ -42,6 +42,10 @@
 - **All Gamemodes** - Currently, every Gamemode has been implemented (including Freemode).
 - **Extra Settings** - You can enable and disable things like Noclip or Show Hitboxes from the settings menu, along with other settings, like the level percentage!
 
+### Hosting your own online-level proxy
+
+GitHub Pages only hosts the game files; it cannot run the server-side proxy required for online levels. This fork includes a Netlify Functions proxy. See [`netlify/README.md`](netlify/README.md) for deployment steps. Netlify usage limits and Boomlings' host filtering still apply.
+
 ## Existing Features that are Bugged and are Planned on being Improved
 - **Slopes** - Slopes are in game but extremely buggy in most Gamemodes but makes more levels possible than without them.
 

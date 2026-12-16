@@ -1,0 +1,36 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/getGJLevels21.php"
+  to = "/.netlify/functions/gd?page=getGJLevels21.php"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/downloadGJLevel22.php"
+  to = "/.netlify/functions/gd?page=downloadGJLevel22.php"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/getGJSongInfo.php"
+  to = "/.netlify/functions/gd?page=getGJSongInfo.php"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/getGJDailyLevel.php"
+  to = "/.netlify/functions/gd?page=getGJDailyLevel.php"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/audio-proxy"
+  to = "/.netlify/functions/audio"
+  status = 200
+  force = true
